@@ -1,0 +1,29 @@
+.wrapper {
+  width: 100%;
+  max-width: 440px;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.gradient {
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--color-primary-container) 0%,
+    var(--color-secondary) 100%
+  );
+}
+
+.card {
+  padding: 2rem 2rem 1.5rem;
+}
+
+.footer {
+  padding: 1rem 2rem;
+  background: var(--color-footer-bg);
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-on-surface-variant);
+}

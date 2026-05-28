@@ -1,0 +1,23 @@
+# dependencies
+node_modules/
+
+# build / cache
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# env (mantém .env.example)
+.env
+.env.*
+!.env.example
+
+# python venv (scripts locais)
+.venv/
+
+# OS
+.DS_Store
+
+# design exports (não versionar assets brutos do Stitch)
+ui/
