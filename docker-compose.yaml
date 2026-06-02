@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgis/postgis:15-3.3
+    container_name: quebra-galho-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: quebra-galho
+      POSTGRES_USER: quebra-galho
+      POSTGRES_PASSWORD: quebra-galho123
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: quebra-galho-backend
+    restart: always
+    env_file:
+      - ./backend/.env
+    ports:
+      - "3001:3000"
+    environment:
+      PORT: 3000
+      JWT_SECRET: local-development-jwt-secret-min-32-characters-long
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      FRONTEND_ORIGIN: http://localhost:3000
+    depends_on:
+      - postgres
+
+  frontend:
+    build: ./frontend
+    container_name: quebra-galho-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
