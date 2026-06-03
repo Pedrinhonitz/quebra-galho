@@ -9,10 +9,12 @@ import { User } from '../users/entities/user.entity';
 import { AuthService } from '../auth/auth.service';
 import { CreateAvailabilityDto } from './dto/create-availability.dto';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ProposeRequestDto } from './dto/propose-request.dto';
 import { UpdateRequestDto } from './dto/update-request.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { AvailabilitySlot } from './entities/availability-slot.entity';
 import { ServiceOffering } from './entities/service-offering.entity';
+import { Review } from '../reviews/entities/review.entity';
 import { ServiceRequest } from './entities/service-request.entity';
 import { RequestStatus } from './enums/request-status.enum';
 
@@ -26,6 +28,8 @@ export class ProviderService {
     private readonly availabilityRepository: Repository<AvailabilitySlot>,
     @InjectRepository(ServiceRequest)
     private readonly requestsRepository: Repository<ServiceRequest>,
+    @InjectRepository(Review)
+    private readonly reviewsRepository: Repository<Review>,
   ) {}
 
   getProfile(user: User) {
@@ -121,10 +125,28 @@ export class ProviderService {
       .leftJoinAndSelect('request.client', 'client')
       .leftJoinAndSelect('request.service', 'service')
       .where('request.providerId = :providerId', { providerId })
-      .andWhere('request.startsAt < :to', { to })
-      .andWhere('request.endsAt > :from', { from })
+      .andWhere(
+        `(
+          (request.startsAt < :to AND request.endsAt > :from)
+          OR (
+            request.status = :timeProposed
+            AND request.proposedStartsAt IS NOT NULL
+            AND request.proposedEndsAt IS NOT NULL
+            AND request.proposedStartsAt < :to
+            AND request.proposedEndsAt > :from
+          )
+        )`,
+        { from, to, timeProposed: RequestStatus.TIME_PROPOSED },
+      )
       .orderBy('request.startsAt', 'ASC')
       .getMany();
+  }
+
+  async countPendingNotifications(providerId: string) {
+    const pending = await this.requestsRepository.count({
+      where: { providerId, status: RequestStatus.PENDING },
+    });
+    return { pending };
   }
 
   async updateRequest(
@@ -149,6 +171,79 @@ export class ProviderService {
     }
     request.status = dto.status;
     return this.requestsRepository.save(request);
+  }
+
+  async proposeRequest(
+    providerId: string,
+    id: string,
+    dto: ProposeRequestDto,
+  ) {
+    const request = await this.requestsRepository.findOne({
+      where: { id, providerId },
+    });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    if (request.status !== RequestStatus.PENDING) {
+      throw new BadRequestException('Solicitação já foi processada');
+    }
+    const proposedStartsAt = new Date(dto.proposedStartsAt);
+    const proposedEndsAt = new Date(dto.proposedEndsAt);
+    if (proposedEndsAt <= proposedStartsAt) {
+      throw new BadRequestException('Horário final deve ser após o inicial');
+    }
+    request.proposedStartsAt = proposedStartsAt;
+    request.proposedEndsAt = proposedEndsAt;
+    request.status = RequestStatus.TIME_PROPOSED;
+    return this.requestsRepository.save(request);
+  }
+
+  async completeRequest(providerId: string, id: string) {
+    const request = await this.requestsRepository.findOne({
+      where: { id, providerId },
+    });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    if (request.status !== RequestStatus.ACCEPTED) {
+      throw new BadRequestException(
+        'Só é possível concluir solicitações aceitas',
+      );
+    }
+    request.status = RequestStatus.COMPLETED;
+    return this.requestsRepository.save(request);
+  }
+
+  async listReviews(providerId: string) {
+    const reviews = await this.reviewsRepository.find({
+      where: { providerId },
+      relations: ['client', 'serviceRequest', 'serviceRequest.service'],
+      order: { createdAt: 'DESC' },
+    });
+    const averageRating = await this.getAverageRating(providerId);
+    return {
+      averageRating,
+      total: reviews.length,
+      items: reviews.map((review) => ({
+        id: review.id,
+        rating: review.rating,
+        comment: review.comment,
+        createdAt: review.createdAt,
+        client: review.client
+          ? { id: review.client.id, name: review.client.name }
+          : null,
+        serviceTitle: review.serviceRequest?.service?.title ?? 'Serviço',
+      })),
+    };
+  }
+
+  private async getAverageRating(providerId: string): Promise<number> {
+    const result = await this.reviewsRepository
+      .createQueryBuilder('review')
+      .select('AVG(review.rating)', 'avg')
+      .where('review.providerId = :providerId', { providerId })
+      .getRawOne<{ avg: string | null }>();
+    return result?.avg ? parseFloat(parseFloat(result.avg).toFixed(1)) : 0;
   }
 
   private async findOwnedService(providerId: string, id: string) {

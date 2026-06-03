@@ -17,7 +17,13 @@ export type AvailabilitySlot = {
   endsAt: string;
 };
 
-export type RequestStatus = 'PENDING' | 'ACCEPTED' | 'REFUSED' | 'CANCELLED';
+export type RequestStatus =
+  | 'PENDING'
+  | 'TIME_PROPOSED'
+  | 'ACCEPTED'
+  | 'REFUSED'
+  | 'CANCELLED'
+  | 'COMPLETED';
 
 export type ServiceRequest = {
   id: string;
@@ -26,6 +32,8 @@ export type ServiceRequest = {
   serviceId: string;
   startsAt: string;
   endsAt: string;
+  proposedStartsAt: string | null;
+  proposedEndsAt: string | null;
   status: RequestStatus;
   notes: string | null;
   client?: { id: string; name: string; email: string };
@@ -39,6 +47,7 @@ export type ProviderProfile = {
     email: string;
     role: string;
     phone: string | null;
+    city: string;
   };
   summary: { activeCount: number; inactiveCount: number; totalCount: number };
 };

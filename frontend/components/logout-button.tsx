@@ -19,7 +19,7 @@ export function LogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className="rounded-xl bg-[var(--color-button)] px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+      className="nav-link-active rounded-xl px-4 py-2 text-sm font-semibold transition hover:opacity-90 disabled:opacity-60"
     >
       {loading ? 'Saindo...' : 'Sair'}
     </button>

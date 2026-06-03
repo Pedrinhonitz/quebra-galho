@@ -50,6 +50,12 @@ export function ProfileCard() {
             </dd>
           </div>
           <div>
+            <dt className="text-sm text-[var(--color-text-muted)]">Cidade</dt>
+            <dd className="font-semibold text-[var(--color-text)]">
+              {user.city ?? '—'}
+            </dd>
+          </div>
+          <div>
             <dt className="text-sm text-[var(--color-text-muted)]">Papel</dt>
             <dd className="font-semibold text-[var(--color-text)]">Prestador</dd>
           </div>

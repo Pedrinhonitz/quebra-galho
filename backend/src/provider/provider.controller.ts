@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { User } from '../users/entities/user.entity';
 import { CreateAvailabilityDto } from './dto/create-availability.dto';
 import { CreateServiceDto } from './dto/create-service.dto';
+import { ProposeRequestDto } from './dto/propose-request.dto';
 import { UpdateRequestDto } from './dto/update-request.dto';
 import {
   UpdateServiceDto,
@@ -35,6 +36,7 @@ export class ProviderController {
       user: {
         ...this.providerService.getProfile(req.user),
         phone: req.user.phone,
+        city: req.user.city,
       },
       summary,
     };
@@ -125,6 +127,11 @@ export class ProviderController {
     );
   }
 
+  @Get('notifications/count')
+  notificationCount(@Req() req: Request & { user: User }) {
+    return this.providerService.countPendingNotifications(req.user.id);
+  }
+
   @Patch('requests/:id')
   updateRequest(
     @Req() req: Request & { user: User },
@@ -132,5 +139,27 @@ export class ProviderController {
     @Body() dto: UpdateRequestDto,
   ) {
     return this.providerService.updateRequest(req.user.id, id, dto);
+  }
+
+  @Patch('requests/:id/propose')
+  proposeRequest(
+    @Req() req: Request & { user: User },
+    @Param('id') id: string,
+    @Body() dto: ProposeRequestDto,
+  ) {
+    return this.providerService.proposeRequest(req.user.id, id, dto);
+  }
+
+  @Patch('requests/:id/complete')
+  completeRequest(
+    @Req() req: Request & { user: User },
+    @Param('id') id: string,
+  ) {
+    return this.providerService.completeRequest(req.user.id, id);
+  }
+
+  @Get('reviews')
+  listReviews(@Req() req: Request & { user: User }) {
+    return this.providerService.listReviews(req.user.id);
   }
 }

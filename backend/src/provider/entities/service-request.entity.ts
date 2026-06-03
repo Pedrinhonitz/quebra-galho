@@ -46,6 +46,12 @@ export class ServiceRequest {
   @Column({ type: 'enum', enum: RequestStatus, default: RequestStatus.PENDING })
   status: RequestStatus;
 
+  @Column({ type: 'timestamptz', nullable: true })
+  proposedStartsAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  proposedEndsAt: Date | null;
+
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
