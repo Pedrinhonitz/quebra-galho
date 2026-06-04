@@ -5,7 +5,9 @@ import { AuthModule } from './auth/auth.module';
 import { AvailabilitySlot } from './provider/entities/availability-slot.entity';
 import { ServiceOffering } from './provider/entities/service-offering.entity';
 import { ServiceRequest } from './provider/entities/service-request.entity';
+import { ClientModule } from './client/client.module';
 import { ProviderModule } from './provider/provider.module';
+import { Review } from './reviews/entities/review.entity';
 import { HealthModule } from './health/health.module';
 import { PasswordResetToken } from './auth/entities/password-reset-token.entity';
 import { RefreshToken } from './auth/entities/refresh-token.entity';
@@ -33,6 +35,7 @@ import { SeedService } from './seed.service';
           ServiceOffering,
           AvailabilitySlot,
           ServiceRequest,
+          Review,
         ],
         synchronize: true,
       }),
@@ -42,6 +45,7 @@ import { SeedService } from './seed.service';
     UsersModule,
     AuthModule,
     ProviderModule,
+    ClientModule,
   ],
   providers: [SeedService],
 })

@@ -19,6 +19,10 @@ export class RegisterDto {
   phone: string;
 
   @IsString()
+  @MinLength(2)
+  city: string;
+
+  @IsString()
   @MinLength(6)
   password: string;
 

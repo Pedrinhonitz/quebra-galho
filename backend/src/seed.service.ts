@@ -31,9 +31,13 @@ export class SeedService implements OnModuleInit {
         name: 'Admin',
         email: 'admin@admin.com',
         phone: null,
+        city: 'Chapecó',
         passwordHash,
         role: UserRole.PROVIDER,
       });
+    } else if (!provider.city) {
+      provider.city = 'Chapecó';
+      await this.usersService.save(provider);
     }
 
     let client = await this.usersService.findByEmail('maria@test.com');
@@ -43,9 +47,13 @@ export class SeedService implements OnModuleInit {
         name: 'Maria Cliente',
         email: 'maria@test.com',
         phone: '49999999999',
+        city: 'Chapecó',
         passwordHash,
         role: UserRole.CLIENT,
       });
+    } else if (!client.city) {
+      client.city = 'Chapecó';
+      await this.usersService.save(client);
     }
 
     await this.seedProviderData(provider, client);

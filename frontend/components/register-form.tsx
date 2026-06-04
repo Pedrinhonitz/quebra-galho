@@ -15,6 +15,7 @@ export function RegisterForm() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [city, setCity] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState<UserRole>('CLIENT');
@@ -35,7 +36,7 @@ export function RegisterForm() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone, password, role }),
+        body: JSON.stringify({ name, email, phone, city, password, role }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -118,6 +119,20 @@ export function RegisterForm() {
           onChange={(e) => setPhone(e.target.value)}
           className={inputClassName}
           placeholder="(00) 00000-0000"
+        />
+      </div>
+      <div>
+        <label htmlFor="city" className={labelClassName}>
+          Cidade
+        </label>
+        <input
+          id="city"
+          type="text"
+          required
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className={inputClassName}
+          placeholder="Ex.: Chapecó"
         />
       </div>
       <div>

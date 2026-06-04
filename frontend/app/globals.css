@@ -22,3 +22,40 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans), system-ui, sans-serif;
 }
+
+.nav-link {
+  border-radius: 0.75rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.nav-link:hover {
+  background-color: color-mix(in srgb, var(--color-secondary) 12%, transparent);
+}
+
+.nav-link-active {
+  background-color: var(--color-secondary);
+  color: #fff;
+}
+
+.nav-link-active:hover {
+  background-color: var(--color-secondary);
+  color: #fff;
+}
+
+.calendar-nav-btn {
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text);
+  transition: background-color 0.15s;
+}
+
+.calendar-nav-btn:hover {
+  background-color: var(--color-surface);
+}

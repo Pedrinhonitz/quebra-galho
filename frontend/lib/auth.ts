@@ -18,5 +18,5 @@ export const REFRESH_COOKIE = 'refresh_token';
 export const ROLE_COOKIE = 'user_role';
 
 export function roleHomePath(role: UserRole): string {
-  return role === 'CLIENT' ? '/cliente' : '/prestador/servicos';
+  return role === 'CLIENT' ? '/cliente/buscar' : '/prestador/servicos';
 }

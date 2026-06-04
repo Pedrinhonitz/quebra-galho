@@ -21,6 +21,9 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   phone: string | null;
 
+  @Column({ default: 'Chapecó' })
+  city: string;
+
   @Column()
   passwordHash: string;
 

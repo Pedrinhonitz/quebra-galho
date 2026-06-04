@@ -55,6 +55,7 @@ export const config = {
     '/esqueci-senha',
     '/redefinir-senha',
     '/cliente',
+    '/cliente/:path*',
     '/prestador',
     '/prestador/:path*',
   ],

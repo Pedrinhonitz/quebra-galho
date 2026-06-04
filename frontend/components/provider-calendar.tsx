@@ -21,7 +21,9 @@ import {
   labelClassName,
   primaryButtonClassName,
 } from '@/lib/form-styles';
+import { refreshNotifications } from '@/components/nav-notification-bell';
 import { parseApiError } from '@/lib/parse-api-error';
+import { requestOnDay } from '@/lib/request-day';
 
 export function ProviderCalendar() {
   const [currentMonth, setCurrentMonth] = useState(new Date());
@@ -33,6 +35,10 @@ export function ProviderCalendar() {
   const [endTime, setEndTime] = useState('12:00');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [proposingId, setProposingId] = useState<string | null>(null);
+  const [proposeStart, setProposeStart] = useState('10:00');
+  const [proposeEnd, setProposeEnd] = useState('11:00');
+  const [proposeDate, setProposeDate] = useState('');
 
   const range = useMemo(() => {
     const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
@@ -74,18 +80,14 @@ export function ProviderCalendar() {
     if (!selectedDay) {
       return [];
     }
-    return requests.filter((req) =>
-      isSameDay(parseISO(req.startsAt), selectedDay),
-    );
+    return requests.filter((req) => requestOnDay(req, selectedDay));
   }, [requests, selectedDay]);
 
   function eventsOnDay(day: Date) {
     const avail = availability.filter((s) =>
       isSameDay(parseISO(s.startsAt), day),
     ).length;
-    const reqs = requests.filter((r) =>
-      isSameDay(parseISO(r.startsAt), day),
-    ).length;
+    const reqs = requests.filter((r) => requestOnDay(r, day)).length;
     return { avail, reqs };
   }
 
@@ -119,6 +121,7 @@ export function ProviderCalendar() {
         return;
       }
       load();
+      refreshNotifications();
     } catch {
       setError('Não foi possível criar disponibilidade');
     } finally {
@@ -138,13 +141,54 @@ export function ProviderCalendar() {
       body: JSON.stringify({ status }),
     });
     load();
+    refreshNotifications();
+  }
+
+  function startPropose(req: ServiceRequest) {
+    setProposingId(req.id);
+    setProposeDate(format(parseISO(req.startsAt), 'yyyy-MM-dd'));
+    setProposeStart(format(parseISO(req.startsAt), 'HH:mm'));
+    setProposeEnd(format(parseISO(req.endsAt), 'HH:mm'));
+  }
+
+  async function submitPropose(reqId: string) {
+    if (!proposeDate) {
+      return;
+    }
+    const [sh, sm] = proposeStart.split(':').map(Number);
+    const [eh, em] = proposeEnd.split(':').map(Number);
+    const [y, m, d] = proposeDate.split('-').map(Number);
+    const proposedStartsAt = new Date(y, m - 1, d, sh, sm, 0, 0);
+    const proposedEndsAt = new Date(y, m - 1, d, eh, em, 0, 0);
+
+    const res = await fetch(`/api/provider/requests/${reqId}/propose`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        proposedStartsAt: proposedStartsAt.toISOString(),
+        proposedEndsAt: proposedEndsAt.toISOString(),
+      }),
+    });
+    if (res.ok) {
+      setProposingId(null);
+      load();
+      refreshNotifications();
+    }
+  }
+
+  async function completeRequest(id: string) {
+    await fetch(`/api/provider/requests/${id}/complete`, { method: 'PATCH' });
+    load();
+    refreshNotifications();
   }
 
   const statusLabel: Record<string, string> = {
     PENDING: 'Pendente',
+    TIME_PROPOSED: 'Aguardando resposta do cliente',
     ACCEPTED: 'Aceita',
     REFUSED: 'Recusada',
     CANCELLED: 'Cancelada',
+    COMPLETED: 'Concluída',
   };
 
   return (
@@ -163,6 +207,10 @@ export function ProviderCalendar() {
           Solicitação pendente
         </span>
         <span className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-full bg-purple-500" />
+          Horário sugerido
+        </span>
+        <span className="flex items-center gap-2">
           <span className="h-3 w-3 rounded-full bg-[var(--color-secondary)]" />
           Solicitação aceita
         </span>
@@ -174,7 +222,7 @@ export function ProviderCalendar() {
             <button
               type="button"
               onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
-              className="rounded-lg px-3 py-1 text-sm font-medium hover:bg-[var(--color-surface)]"
+              className="calendar-nav-btn"
             >
               Anterior
             </button>
@@ -184,7 +232,7 @@ export function ProviderCalendar() {
             <button
               type="button"
               onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
-              className="rounded-lg px-3 py-1 text-sm font-medium hover:bg-[var(--color-surface)]"
+              className="calendar-nav-btn"
             >
               Próximo
             </button>
@@ -327,9 +375,18 @@ export function ProviderCalendar() {
                       </p>
                       <p className="text-[var(--color-text-muted)]">
                         {req.client?.name ?? 'Cliente'} ·{' '}
-                        {format(parseISO(req.startsAt), 'HH:mm')} –{' '}
+                        {format(parseISO(req.startsAt), 'dd/MM HH:mm')} –{' '}
                         {format(parseISO(req.endsAt), 'HH:mm')}
                       </p>
+                      {req.status === 'TIME_PROPOSED' &&
+                      req.proposedStartsAt &&
+                      req.proposedEndsAt ? (
+                        <p className="mt-1 text-xs text-purple-700">
+                          Sugerido:{' '}
+                          {format(parseISO(req.proposedStartsAt), 'dd/MM HH:mm')}{' '}
+                          – {format(parseISO(req.proposedEndsAt), 'HH:mm')}
+                        </p>
+                      ) : null}
                       <p className="mt-1 text-xs">
                         {statusLabel[req.status] ?? req.status}
                       </p>
@@ -339,22 +396,82 @@ export function ProviderCalendar() {
                         </p>
                       ) : null}
                       {req.status === 'PENDING' ? (
-                        <div className="mt-2 flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => updateRequest(req.id, 'ACCEPTED')}
-                            className="rounded-lg bg-[var(--color-tertiary)] px-2 py-1 text-xs font-semibold text-white"
-                          >
-                            Aceitar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateRequest(req.id, 'REFUSED')}
-                            className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600"
-                          >
-                            Recusar
-                          </button>
+                        <div className="mt-2 space-y-2">
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateRequest(req.id, 'ACCEPTED')}
+                              className="rounded-lg bg-[var(--color-tertiary)] px-2 py-1 text-xs font-semibold text-white"
+                            >
+                              Aceitar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateRequest(req.id, 'REFUSED')}
+                              className="rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600"
+                            >
+                              Recusar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startPropose(req)}
+                              className="rounded-lg border border-[var(--color-secondary)] px-2 py-1 text-xs font-semibold text-[var(--color-secondary)]"
+                            >
+                              Sugerir horário
+                            </button>
+                          </div>
+                          {proposingId === req.id ? (
+                            <div className="space-y-2 rounded-lg bg-[var(--color-surface)] p-2">
+                              <input
+                                type="date"
+                                value={proposeDate}
+                                onChange={(e) => setProposeDate(e.target.value)}
+                                className={inputClassName}
+                              />
+                              <div className="grid grid-cols-2 gap-2">
+                                <input
+                                  type="time"
+                                  value={proposeStart}
+                                  onChange={(e) =>
+                                    setProposeStart(e.target.value)
+                                  }
+                                  className={inputClassName}
+                                />
+                                <input
+                                  type="time"
+                                  value={proposeEnd}
+                                  onChange={(e) => setProposeEnd(e.target.value)}
+                                  className={inputClassName}
+                                />
+                              </div>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => submitPropose(req.id)}
+                                  className="rounded-lg bg-[var(--color-secondary)] px-2 py-1 text-xs font-semibold text-white"
+                                >
+                                  Enviar sugestão
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setProposingId(null)}
+                                  className="rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
+                      ) : null}
+                      {req.status === 'ACCEPTED' ? (
+                        <button
+                          type="button"
+                          onClick={() => completeRequest(req.id)}
+                          className="mt-2 rounded-lg bg-[var(--color-secondary)] px-2 py-1 text-xs font-semibold text-white"
+                        >
+                          Marcar como concluído
+                        </button>
                       ) : null}
                     </div>
                   ))

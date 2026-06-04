@@ -55,6 +55,7 @@ export class AuthService {
       name: dto.name,
       email,
       phone: dto.phone,
+      city: dto.city,
       passwordHash,
       role: dto.role,
     });
