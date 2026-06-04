@@ -16,6 +16,8 @@ import { AvailabilitySlot } from './entities/availability-slot.entity';
 import { ServiceOffering } from './entities/service-offering.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { ServiceRequest } from './entities/service-request.entity';
+import { formatDateTime } from '../notifications/format-datetime';
+import { NotificationDismissal } from '../notifications/entities/notification-dismissal.entity';
 import { RequestStatus } from './enums/request-status.enum';
 
 @Injectable()
@@ -30,7 +32,17 @@ export class ProviderService {
     private readonly requestsRepository: Repository<ServiceRequest>,
     @InjectRepository(Review)
     private readonly reviewsRepository: Repository<Review>,
+    @InjectRepository(NotificationDismissal)
+    private readonly dismissalsRepository: Repository<NotificationDismissal>,
   ) {}
+
+  private async getDismissedRequestIds(userId: string): Promise<string[]> {
+    const rows = await this.dismissalsRepository.find({
+      where: { userId },
+      select: ['requestId'],
+    });
+    return rows.map((r) => r.requestId);
+  }
 
   getProfile(user: User) {
     return this.authService.toUserView(user);
@@ -142,10 +154,66 @@ export class ProviderService {
       .getMany();
   }
 
-  async countPendingNotifications(providerId: string) {
-    const pending = await this.requestsRepository.count({
-      where: { providerId, status: RequestStatus.PENDING },
+  async listNotifications(providerId: string) {
+    const dismissed = await this.getDismissedRequestIds(providerId);
+    const qb = this.requestsRepository
+      .createQueryBuilder('request')
+      .leftJoinAndSelect('request.client', 'client')
+      .leftJoinAndSelect('request.service', 'service')
+      .where('request.providerId = :providerId', { providerId })
+      .andWhere('request.status = :status', { status: RequestStatus.PENDING })
+      .orderBy('request.createdAt', 'DESC');
+
+    if (dismissed.length > 0) {
+      qb.andWhere('request.id NOT IN (:...dismissed)', { dismissed });
+    }
+
+    const requests = await qb.getMany();
+    const items = requests.map((request) => ({
+      requestId: request.id,
+      type: 'pending_request' as const,
+      title: request.service?.title ?? 'Serviço',
+      summary: `${request.client?.name ?? 'Cliente'} solicitou ${request.service?.title ?? 'um serviço'} para ${formatDateTime(request.startsAt)}`,
+      createdAt: request.createdAt.toISOString(),
+      startsAt: request.startsAt.toISOString(),
+      endsAt: request.endsAt.toISOString(),
+      proposedStartsAt: request.proposedStartsAt?.toISOString() ?? null,
+      proposedEndsAt: request.proposedEndsAt?.toISOString() ?? null,
+      counterpartName: request.client?.name ?? 'Cliente',
+    }));
+    return { items };
+  }
+
+  async dismissNotification(providerId: string, requestId: string) {
+    const request = await this.requestsRepository.findOne({
+      where: { id: requestId, providerId, status: RequestStatus.PENDING },
     });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    const existing = await this.dismissalsRepository.findOne({
+      where: { userId: providerId, requestId },
+    });
+    if (!existing) {
+      await this.dismissalsRepository.save(
+        this.dismissalsRepository.create({ userId: providerId, requestId }),
+      );
+    }
+    return { success: true };
+  }
+
+  async countPendingNotifications(providerId: string) {
+    const dismissed = await this.getDismissedRequestIds(providerId);
+    const qb = this.requestsRepository
+      .createQueryBuilder('request')
+      .where('request.providerId = :providerId', { providerId })
+      .andWhere('request.status = :status', { status: RequestStatus.PENDING });
+
+    if (dismissed.length > 0) {
+      qb.andWhere('request.id NOT IN (:...dismissed)', { dismissed });
+    }
+
+    const pending = await qb.getCount();
     return { pending };
   }
 

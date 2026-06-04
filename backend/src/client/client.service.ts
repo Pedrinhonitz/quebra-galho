@@ -12,6 +12,8 @@ import { RequestStatus } from '../provider/enums/request-status.enum';
 import { User } from '../users/entities/user.entity';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { formatDateTime } from '../notifications/format-datetime';
+import { NotificationDismissal } from '../notifications/entities/notification-dismissal.entity';
 import { RespondProposalDto } from './dto/respond-proposal.dto';
 
 @Injectable()
@@ -23,7 +25,17 @@ export class ClientService {
     private readonly requestsRepository: Repository<ServiceRequest>,
     @InjectRepository(Review)
     private readonly reviewsRepository: Repository<Review>,
+    @InjectRepository(NotificationDismissal)
+    private readonly dismissalsRepository: Repository<NotificationDismissal>,
   ) {}
+
+  private async getDismissedRequestIds(userId: string): Promise<string[]> {
+    const rows = await this.dismissalsRepository.find({
+      where: { userId },
+      select: ['requestId'],
+    });
+    return rows.map((r) => r.requestId);
+  }
 
   async search(q?: string, city?: string) {
     const qb = this.servicesRepository
@@ -119,10 +131,77 @@ export class ClientService {
     return this.requestsRepository.save(request);
   }
 
-  async countPendingProposals(clientId: string) {
-    const pendingProposal = await this.requestsRepository.count({
-      where: { clientId, status: RequestStatus.TIME_PROPOSED },
+  async listNotifications(clientId: string) {
+    const dismissed = await this.getDismissedRequestIds(clientId);
+    const qb = this.requestsRepository
+      .createQueryBuilder('request')
+      .leftJoinAndSelect('request.provider', 'provider')
+      .leftJoinAndSelect('request.service', 'service')
+      .where('request.clientId = :clientId', { clientId })
+      .andWhere('request.status = :status', {
+        status: RequestStatus.TIME_PROPOSED,
+      })
+      .orderBy('request.updatedAt', 'DESC');
+
+    if (dismissed.length > 0) {
+      qb.andWhere('request.id NOT IN (:...dismissed)', { dismissed });
+    }
+
+    const requests = await qb.getMany();
+    const items = requests.map((request) => {
+      const proposedAt = request.proposedStartsAt ?? request.startsAt;
+      return {
+        requestId: request.id,
+        type: 'time_proposal' as const,
+        title: request.service?.title ?? 'Serviço',
+        summary: `${request.provider?.name ?? 'Prestador'} sugeriu novo horário: ${formatDateTime(proposedAt)}`,
+        createdAt: request.updatedAt.toISOString(),
+        startsAt: request.startsAt.toISOString(),
+        endsAt: request.endsAt.toISOString(),
+        proposedStartsAt: request.proposedStartsAt?.toISOString() ?? null,
+        proposedEndsAt: request.proposedEndsAt?.toISOString() ?? null,
+        counterpartName: request.provider?.name ?? 'Prestador',
+      };
     });
+    return { items };
+  }
+
+  async dismissNotification(clientId: string, requestId: string) {
+    const request = await this.requestsRepository.findOne({
+      where: {
+        id: requestId,
+        clientId,
+        status: RequestStatus.TIME_PROPOSED,
+      },
+    });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    const existing = await this.dismissalsRepository.findOne({
+      where: { userId: clientId, requestId },
+    });
+    if (!existing) {
+      await this.dismissalsRepository.save(
+        this.dismissalsRepository.create({ userId: clientId, requestId }),
+      );
+    }
+    return { success: true };
+  }
+
+  async countPendingProposals(clientId: string) {
+    const dismissed = await this.getDismissedRequestIds(clientId);
+    const qb = this.requestsRepository
+      .createQueryBuilder('request')
+      .where('request.clientId = :clientId', { clientId })
+      .andWhere('request.status = :status', {
+        status: RequestStatus.TIME_PROPOSED,
+      });
+
+    if (dismissed.length > 0) {
+      qb.andWhere('request.id NOT IN (:...dismissed)', { dismissed });
+    }
+
+    const pendingProposal = await qb.getCount();
     return { pendingProposal };
   }
 

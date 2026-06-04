@@ -127,9 +127,22 @@ export class ProviderController {
     );
   }
 
+  @Get('notifications')
+  listNotifications(@Req() req: Request & { user: User }) {
+    return this.providerService.listNotifications(req.user.id);
+  }
+
   @Get('notifications/count')
   notificationCount(@Req() req: Request & { user: User }) {
     return this.providerService.countPendingNotifications(req.user.id);
+  }
+
+  @Post('notifications/:requestId/dismiss')
+  dismissNotification(
+    @Req() req: Request & { user: User },
+    @Param('requestId') requestId: string,
+  ) {
+    return this.providerService.dismissNotification(req.user.id, requestId);
   }
 
   @Patch('requests/:id')

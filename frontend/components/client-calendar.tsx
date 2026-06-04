@@ -14,39 +14,40 @@ import {
   subMonths,
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { refreshNotifications } from '@/components/nav-notification-bell';
 import { ReviewForm } from '@/components/review-form';
 import { ClientRequest } from '@/lib/client-types';
 import { requestOnDay } from '@/lib/request-day';
-
-const statusLabel: Record<string, string> = {
-  PENDING: 'Pendente',
-  TIME_PROPOSED: 'Novo horário sugerido',
-  ACCEPTED: 'Aceito',
-  REFUSED: 'Recusado',
-  CANCELLED: 'Cancelado',
-  COMPLETED: 'Concluído',
-};
-
-const statusClass: Record<string, string> = {
-  PENDING: 'bg-yellow-100 text-yellow-800',
-  TIME_PROPOSED: 'bg-purple-100 text-purple-800',
-  ACCEPTED: 'bg-[var(--color-secondary)]/15 text-[var(--color-secondary)]',
-  REFUSED: 'bg-red-100 text-red-600 line-through',
-  CANCELLED: 'bg-gray-100 text-gray-600',
-  COMPLETED: 'bg-[var(--color-tertiary)]/20 text-[var(--color-tertiary)]',
-};
+import {
+  requestStatusLegendClass,
+  statusBadgeClass,
+  statusDayChipClass,
+  statusLabel,
+} from '@/lib/request-status-styles';
 
 type ClientCalendarProps = {
   successMessage?: string | null;
+  highlightRequestId?: string;
+  focusDate?: string;
 };
 
-export function ClientCalendar({ successMessage }: ClientCalendarProps) {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
-  const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+export function ClientCalendar({
+  successMessage,
+  highlightRequestId,
+  focusDate,
+}: ClientCalendarProps) {
+  const initialMonth = focusDate ? parseISO(focusDate) : new Date();
+  const [currentMonth, setCurrentMonth] = useState(initialMonth);
+  const [selectedDay, setSelectedDay] = useState<Date | null>(
+    focusDate ? parseISO(focusDate) : null,
+  );
   const [requests, setRequests] = useState<ClientRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const highlightRef = useRef<HTMLDivElement>(null);
+  const [focusedRequestId, setFocusedRequestId] = useState<
+    string | undefined
+  >(highlightRequestId);
 
   const range = useMemo(() => {
     const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
@@ -69,12 +70,40 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
     load();
   }, [load]);
 
+  useEffect(() => {
+    setFocusedRequestId(highlightRequestId);
+  }, [highlightRequestId]);
+
+  useEffect(() => {
+    if (!focusedRequestId || loading || requests.length === 0) {
+      return;
+    }
+    const target = requests.find((r) => r.id === focusedRequestId);
+    if (!target) {
+      return;
+    }
+    const daySource =
+      target.status === 'TIME_PROPOSED' && target.proposedStartsAt
+        ? target.proposedStartsAt
+        : target.startsAt;
+    const day = parseISO(daySource);
+    setCurrentMonth(day);
+    setSelectedDay(day);
+  }, [focusedRequestId, loading, requests]);
+
   const dayRequests = useMemo(() => {
     if (!selectedDay) {
       return [];
     }
     return requests.filter((req) => requestOnDay(req, selectedDay));
   }, [requests, selectedDay]);
+
+  useEffect(() => {
+    if (!focusedRequestId || !highlightRef.current) {
+      return;
+    }
+    highlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [focusedRequestId, selectedDay, dayRequests]);
 
   function eventsOnDay(day: Date) {
     return requests.filter((r) => requestOnDay(r, day));
@@ -102,20 +131,23 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
         </p>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap gap-3 text-xs">
-        <span className="rounded-full bg-yellow-100 px-2 py-1">Pendente</span>
-        <span className="rounded-full bg-purple-100 px-2 py-1 text-purple-800">
-          Horário sugerido
-        </span>
-        <span className="rounded-full bg-[var(--color-secondary)]/15 px-2 py-1">
-          Aceito
-        </span>
-        <span className="rounded-full bg-red-100 px-2 py-1 text-red-600">
-          Recusado
-        </span>
-        <span className="rounded-full bg-[var(--color-tertiary)]/20 px-2 py-1">
-          Concluído
-        </span>
+      <div className="mb-4 flex flex-wrap gap-2 text-xs">
+        {(
+          [
+            'PENDING',
+            'TIME_PROPOSED',
+            'ACCEPTED',
+            'REFUSED',
+            'COMPLETED',
+          ] as const
+        ).map((key) => (
+          <span
+            key={key}
+            className={`rounded-full px-2 py-1 ${requestStatusLegendClass[key]}`}
+          >
+            {statusLabel(key)}
+          </span>
+        ))}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -173,7 +205,9 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
                     {dayEvents.length > 0 ? (
                       <div className="mt-1 space-y-0.5">
                         {hasAccepted ? (
-                          <span className="block truncate rounded bg-[var(--color-secondary)]/20 px-1">
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('ACCEPTED')}`}
+                          >
                             {dayEvents.filter(
                               (e) =>
                                 e.status === 'ACCEPTED' ||
@@ -183,18 +217,31 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
                           </span>
                         ) : null}
                         {hasRefused ? (
-                          <span className="block truncate rounded bg-red-100 px-1 text-red-600">
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('REFUSED')}`}
+                          >
                             recusado
                           </span>
                         ) : null}
                         {dayEvents.some((e) => e.status === 'PENDING') ? (
-                          <span className="block truncate rounded bg-yellow-100 px-1">
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('PENDING')}`}
+                          >
                             pendente
                           </span>
                         ) : null}
                         {dayEvents.some((e) => e.status === 'TIME_PROPOSED') ? (
-                          <span className="block truncate rounded bg-purple-100 px-1 text-purple-800">
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('TIME_PROPOSED')}`}
+                          >
                             novo horário
+                          </span>
+                        ) : null}
+                        {dayEvents.some((e) => e.status === 'COMPLETED') ? (
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('COMPLETED')}`}
+                          >
+                            concluído
                           </span>
                         ) : null}
                       </div>
@@ -221,7 +268,12 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
                   {dayRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="rounded-lg border border-[var(--color-border)] p-3 text-sm"
+                      ref={req.id === focusedRequestId ? highlightRef : undefined}
+                      className={`rounded-lg border p-3 text-sm ${
+                        req.id === focusedRequestId
+                          ? 'border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]'
+                          : 'border-[var(--color-border)]'
+                      }`}
                     >
                       <p className="font-medium">
                         {req.service?.title ?? 'Serviço'}
@@ -246,9 +298,9 @@ export function ClientCalendar({ successMessage }: ClientCalendarProps) {
                         </p>
                       ) : null}
                       <span
-                        className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${statusClass[req.status] ?? ''}`}
+                        className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(req.status)}`}
                       >
-                        {statusLabel[req.status]}
+                        {statusLabel(req.status)}
                       </span>
                       {req.status === 'TIME_PROPOSED' ? (
                         <div className="mt-2 flex flex-wrap gap-2">

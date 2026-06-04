@@ -7,6 +7,7 @@ import { ServiceOffering } from './provider/entities/service-offering.entity';
 import { ServiceRequest } from './provider/entities/service-request.entity';
 import { ClientModule } from './client/client.module';
 import { ProviderModule } from './provider/provider.module';
+import { NotificationDismissal } from './notifications/entities/notification-dismissal.entity';
 import { Review } from './reviews/entities/review.entity';
 import { HealthModule } from './health/health.module';
 import { PasswordResetToken } from './auth/entities/password-reset-token.entity';
@@ -36,6 +37,7 @@ import { SeedService } from './seed.service';
           AvailabilitySlot,
           ServiceRequest,
           Review,
+          NotificationDismissal,
         ],
         synchronize: true,
       }),

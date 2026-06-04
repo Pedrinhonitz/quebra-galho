@@ -46,9 +46,22 @@ export class ClientController {
     return this.clientService.createRequest(req.user.id, dto);
   }
 
+  @Get('notifications')
+  listNotifications(@Req() req: Request & { user: User }) {
+    return this.clientService.listNotifications(req.user.id);
+  }
+
   @Get('notifications/count')
   notificationCount(@Req() req: Request & { user: User }) {
     return this.clientService.countPendingProposals(req.user.id);
+  }
+
+  @Post('notifications/:requestId/dismiss')
+  dismissNotification(
+    @Req() req: Request & { user: User },
+    @Param('requestId') requestId: string,
+  ) {
+    return this.clientService.dismissNotification(req.user.id, requestId);
   }
 
   @Get('requests')

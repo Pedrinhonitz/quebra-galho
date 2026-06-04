@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationDismissal } from '../notifications/entities/notification-dismissal.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { AvailabilitySlot } from './entities/availability-slot.entity';
 import { ServiceOffering } from './entities/service-offering.entity';
@@ -17,6 +18,7 @@ import { ProviderService } from './provider.service';
       AvailabilitySlot,
       ServiceRequest,
       Review,
+      NotificationDismissal,
     ]),
   ],
   controllers: [ProviderController],
