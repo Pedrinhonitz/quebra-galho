@@ -59,3 +59,18 @@ body {
 .calendar-nav-btn:hover {
   background-color: var(--color-surface);
 }
+
+@keyframes notification-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.notification-panel-enter {
+  animation: notification-panel-in 0.2s ease-out;
+}
