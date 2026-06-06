@@ -64,24 +64,34 @@ export function ProviderCalendar({
   const [proposeEnd, setProposeEnd] = useState('11:00');
   const [proposeDate, setProposeDate] = useState('');
   const highlightRef = useRef<HTMLDivElement>(null);
+  const loadSeq = useRef(0);
   const [focusedRequestId, setFocusedRequestId] = useState<
     string | undefined
   >(highlightRequestId);
+
+  const monthKey = format(currentMonth, 'yyyy-MM');
 
   const range = useMemo(() => {
     const start = startOfWeek(startOfMonth(currentMonth), { weekStartsOn: 0 });
     const end = endOfWeek(endOfMonth(currentMonth), { weekStartsOn: 0 });
     return { start, end, days: eachDayOfInterval({ start, end }) };
-  }, [currentMonth]);
+  }, [monthKey]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
-    const from = range.start.toISOString();
-    const to = range.end.toISOString();
+    const month = parseISO(`${monthKey}-01`);
+    const start = startOfWeek(startOfMonth(month), { weekStartsOn: 0 });
+    const end = endOfWeek(endOfMonth(month), { weekStartsOn: 0 });
+    const from = start.toISOString();
+    const to = end.toISOString();
     const [availRes, reqRes] = await Promise.all([
       fetch(`/api/provider/availability?from=${from}&to=${to}`),
       fetch(`/api/provider/requests?from=${from}&to=${to}`),
     ]);
+    if (seq !== loadSeq.current) {
+      return;
+    }
     if (availRes.ok) {
       setAvailability(await availRes.json());
     }
@@ -89,7 +99,7 @@ export function ProviderCalendar({
       setRequests(await reqRes.json());
     }
     setLoading(false);
-  }, [range.start, range.end]);
+  }, [monthKey]);
 
   useEffect(() => {
     load();
@@ -98,6 +108,15 @@ export function ProviderCalendar({
   useEffect(() => {
     setFocusedRequestId(highlightRequestId);
   }, [highlightRequestId]);
+
+  useEffect(() => {
+    if (!focusDate) {
+      return;
+    }
+    const day = parseISO(focusDate);
+    setCurrentMonth((prev) => (isSameMonth(day, prev) ? prev : day));
+    setSelectedDay((prev) => (prev && isSameDay(day, prev) ? prev : day));
+  }, [focusDate]);
 
   useEffect(() => {
     if (!focusedRequestId || loading || requests.length === 0) {
@@ -112,8 +131,8 @@ export function ProviderCalendar({
         ? target.proposedStartsAt
         : target.startsAt;
     const day = parseISO(daySource);
-    setCurrentMonth(day);
-    setSelectedDay(day);
+    setCurrentMonth((prev) => (isSameMonth(day, prev) ? prev : day));
+    setSelectedDay((prev) => (prev && isSameDay(day, prev) ? prev : day));
   }, [focusedRequestId, loading, requests]);
 
   const dayAvailability = useMemo(() => {
