@@ -15,6 +15,7 @@ import {
 } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { refreshNotifications } from '@/components/nav-notification-bell';
 import { ReviewForm } from '@/components/review-form';
 import { ClientRequest } from '@/lib/client-types';
@@ -134,6 +135,7 @@ export function ClientCalendar({
       <div className="mb-4 flex flex-wrap gap-2 text-xs">
         {(
           [
+            'AWAITING_PAYMENT',
             'PENDING',
             'TIME_PROPOSED',
             'ACCEPTED',
@@ -223,6 +225,13 @@ export function ClientCalendar({
                             recusado
                           </span>
                         ) : null}
+                        {dayEvents.some((e) => e.status === 'AWAITING_PAYMENT') ? (
+                          <span
+                            className={`block truncate rounded px-1 ${statusDayChipClass('AWAITING_PAYMENT')}`}
+                          >
+                            pagamento
+                          </span>
+                        ) : null}
                         {dayEvents.some((e) => e.status === 'PENDING') ? (
                           <span
                             className={`block truncate rounded px-1 ${statusDayChipClass('PENDING')}`}
@@ -302,6 +311,14 @@ export function ClientCalendar({
                       >
                         {statusLabel(req.status)}
                       </span>
+                      {req.status === 'AWAITING_PAYMENT' ? (
+                        <Link
+                          href={`/cliente/solicitacoes/${req.id}/pagamento`}
+                          className="mt-2 inline-block rounded-lg bg-orange-600 px-2 py-1 text-xs font-semibold text-white"
+                        >
+                          Concluir pagamento
+                        </Link>
+                      ) : null}
                       {req.status === 'TIME_PROPOSED' ? (
                         <div className="mt-2 flex flex-wrap gap-2">
                           <button

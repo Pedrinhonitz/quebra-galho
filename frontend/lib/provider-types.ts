@@ -18,6 +18,7 @@ export type AvailabilitySlot = {
 };
 
 export type RequestStatus =
+  | 'AWAITING_PAYMENT'
   | 'PENDING'
   | 'TIME_PROPOSED'
   | 'ACCEPTED'

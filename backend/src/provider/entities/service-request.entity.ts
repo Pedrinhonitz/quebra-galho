@@ -43,7 +43,7 @@ export class ServiceRequest {
   @Column({ type: 'timestamptz' })
   endsAt: Date;
 
-  @Column({ type: 'enum', enum: RequestStatus, default: RequestStatus.PENDING })
+  @Column({ type: 'enum', enum: RequestStatus, default: RequestStatus.AWAITING_PAYMENT })
   status: RequestStatus;
 
   @Column({ type: 'timestamptz', nullable: true })
@@ -54,6 +54,12 @@ export class ServiceRequest {
 
   @Column({ type: 'text', nullable: true })
   notes: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  paidAt: Date | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  paymentReference: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

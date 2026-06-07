@@ -46,6 +46,22 @@ export class ClientController {
     return this.clientService.createRequest(req.user.id, dto);
   }
 
+  @Get('requests/:id')
+  getRequest(
+    @Req() req: Request & { user: User },
+    @Param('id') id: string,
+  ) {
+    return this.clientService.getRequest(req.user.id, id);
+  }
+
+  @Post('requests/:id/confirm-payment')
+  confirmPayment(
+    @Req() req: Request & { user: User },
+    @Param('id') id: string,
+  ) {
+    return this.clientService.confirmPayment(req.user.id, id);
+  }
+
   @Get('notifications')
   listNotifications(@Req() req: Request & { user: User }) {
     return this.clientService.listNotifications(req.user.id);

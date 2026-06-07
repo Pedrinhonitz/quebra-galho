@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import {
   BadRequestException,
   Injectable,
@@ -126,9 +127,86 @@ export class ClientService {
       startsAt,
       endsAt,
       notes: dto.notes ?? null,
-      status: RequestStatus.PENDING,
+      status: RequestStatus.AWAITING_PAYMENT,
     });
     return this.requestsRepository.save(request);
+  }
+
+  async getRequest(clientId: string, requestId: string) {
+    const request = await this.requestsRepository.findOne({
+      where: { id: requestId, clientId },
+      relations: ['service', 'provider'],
+    });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    return {
+      id: request.id,
+      startsAt: request.startsAt.toISOString(),
+      endsAt: request.endsAt.toISOString(),
+      status: request.status,
+      proposedStartsAt: request.proposedStartsAt?.toISOString() ?? null,
+      proposedEndsAt: request.proposedEndsAt?.toISOString() ?? null,
+      notes: request.notes,
+      paidAt: request.paidAt?.toISOString() ?? null,
+      paymentReference: request.paymentReference,
+      service: request.service
+        ? {
+            id: request.service.id,
+            title: request.service.title,
+            price: request.service.price,
+          }
+        : undefined,
+      provider: request.provider
+        ? {
+            id: request.provider.id,
+            name: request.provider.name,
+            city: request.provider.city,
+          }
+        : undefined,
+    };
+  }
+
+  async confirmPayment(clientId: string, requestId: string) {
+    const request = await this.requestsRepository.findOne({
+      where: { id: requestId, clientId },
+      relations: ['service', 'provider'],
+    });
+    if (!request) {
+      throw new NotFoundException('Solicitação não encontrada');
+    }
+    if (request.status !== RequestStatus.AWAITING_PAYMENT) {
+      throw new BadRequestException('Pagamento já confirmado ou solicitação inválida');
+    }
+    request.status = RequestStatus.PENDING;
+    request.paidAt = new Date();
+    request.paymentReference = `SIM-${randomBytes(4).toString('hex')}`;
+    const saved = await this.requestsRepository.save(request);
+    return {
+      id: saved.id,
+      startsAt: saved.startsAt.toISOString(),
+      endsAt: saved.endsAt.toISOString(),
+      status: saved.status,
+      proposedStartsAt: saved.proposedStartsAt?.toISOString() ?? null,
+      proposedEndsAt: saved.proposedEndsAt?.toISOString() ?? null,
+      notes: saved.notes,
+      paidAt: saved.paidAt?.toISOString() ?? null,
+      paymentReference: saved.paymentReference,
+      service: request.service
+        ? {
+            id: request.service.id,
+            title: request.service.title,
+            price: request.service.price,
+          }
+        : undefined,
+      provider: request.provider
+        ? {
+            id: request.provider.id,
+            name: request.provider.name,
+            city: request.provider.city,
+          }
+        : undefined,
+    };
   }
 
   async listNotifications(clientId: string) {
