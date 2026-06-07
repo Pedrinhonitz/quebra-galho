@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { ServiceDetailContract } from '@/components/service-detail-contract';
 
 type PageProps = {
@@ -6,5 +7,13 @@ type PageProps = {
 
 export default async function ClienteServicoPage({ params }: PageProps) {
   const { id } = await params;
-  return <ServiceDetailContract serviceId={id} />;
+  return (
+    <Suspense
+      fallback={
+        <p className="text-[var(--color-text-muted)]">Carregando serviço...</p>
+      }
+    >
+      <ServiceDetailContract serviceId={id} />
+    </Suspense>
+  );
 }

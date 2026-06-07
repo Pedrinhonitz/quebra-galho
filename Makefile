@@ -13,6 +13,9 @@ node-install:
 build:
 	docker-compose up --build -d
 
+build-fresh:
+	docker-compose build --no-cache && docker-compose up -d
+
 down: 
 	docker-compose down
 

@@ -137,6 +137,9 @@ export class ProviderService {
       .leftJoinAndSelect('request.client', 'client')
       .leftJoinAndSelect('request.service', 'service')
       .where('request.providerId = :providerId', { providerId })
+      .andWhere('request.status != :awaitingPayment', {
+        awaitingPayment: RequestStatus.AWAITING_PAYMENT,
+      })
       .andWhere(
         `(
           (request.startsAt < :to AND request.endsAt > :from)

@@ -1,4 +1,5 @@
 export type RequestStatusKey =
+  | 'AWAITING_PAYMENT'
   | 'PENDING'
   | 'TIME_PROPOSED'
   | 'ACCEPTED'
@@ -7,6 +8,7 @@ export type RequestStatusKey =
   | 'COMPLETED';
 
 export const requestStatusLabel: Record<RequestStatusKey, string> = {
+  AWAITING_PAYMENT: 'Aguardando pagamento',
   PENDING: 'Pendente',
   TIME_PROPOSED: 'Horário sugerido',
   ACCEPTED: 'Aceito',
@@ -16,6 +18,7 @@ export const requestStatusLabel: Record<RequestStatusKey, string> = {
 };
 
 export const requestStatusBadgeClass: Record<RequestStatusKey, string> = {
+  AWAITING_PAYMENT: 'bg-orange-100 text-orange-800',
   PENDING: 'bg-yellow-100 text-yellow-800',
   TIME_PROPOSED: 'bg-purple-100 text-purple-800',
   ACCEPTED: 'bg-[var(--color-secondary)]/15 text-[var(--color-secondary)]',
@@ -25,6 +28,7 @@ export const requestStatusBadgeClass: Record<RequestStatusKey, string> = {
 };
 
 export const requestStatusDayChipClass: Record<RequestStatusKey, string> = {
+  AWAITING_PAYMENT: 'bg-orange-100 text-orange-800',
   PENDING: 'bg-yellow-100 text-yellow-800',
   TIME_PROPOSED: 'bg-purple-100 text-purple-800',
   ACCEPTED: 'bg-[var(--color-secondary)]/20 text-[var(--color-secondary)]',
@@ -34,6 +38,7 @@ export const requestStatusDayChipClass: Record<RequestStatusKey, string> = {
 };
 
 export const requestStatusLegendClass: Record<RequestStatusKey, string> = {
+  AWAITING_PAYMENT: 'bg-orange-100 text-orange-800',
   PENDING: 'bg-yellow-100 text-yellow-800',
   TIME_PROPOSED: 'bg-purple-100 text-purple-800',
   ACCEPTED: 'bg-[var(--color-secondary)]/15 text-[var(--color-secondary)]',
